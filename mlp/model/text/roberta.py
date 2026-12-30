@@ -32,7 +32,7 @@ class RobertaEncoder(nn.Module):
                 p.requires_grad = False
         else:
             peft_config = LoraConfig(
-                    task_type="none", inference_mode=False, r=8, lora_alpha=16, lora_dropout=drop_rate)
+                    task_type=None, inference_mode=False, r=8, lora_alpha=16, lora_dropout=drop_rate)
             self.text_model = get_peft_model(self.text_model, peft_config)
             # There is a bug in only storing the weight of LoRA, 
             # so the way of storing the overall Roberta+LoRA weight is still used

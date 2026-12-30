@@ -104,7 +104,7 @@ class AbstractDataset(Dataset):
 
             # obtain query labels and their lengths
             lengths[qid] = min(len(tokens), max_length)
-            labels[qid] = np.zeros((max_length), dtype=np.int)
+            labels[qid] = np.zeros((max_length), dtype=int)
 
             # words -> labels
             for wi, w in enumerate(tokens):
@@ -137,7 +137,7 @@ class AbstractDataset(Dataset):
             random_end = -0.5 + stride
             if random_end == np.floor(random_end):
                 random_end = random_end - 1.0
-            spos = np.random.random_integers(0, random_end)
+            spos = np.random.randint(0, int(random_end) + 1)
         s = np.round(np.arange(spos, nfeats - 0.5, stride)).astype(int)
         start_pos = float(nfeats - 1.0) * start_pos
         end_pos = float(nfeats - 1.0) * end_pos

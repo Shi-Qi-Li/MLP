@@ -40,7 +40,7 @@ def plot_3d_motion(save_path, kinematic_tree, joints, title, figsize=(10, 10), f
         ax.set_zlim3d([0, radius])
         # print(title)
         fig.suptitle(title, fontsize=20)
-        ax.grid(b=False)
+        ax.grid(False)
 
     def plot_xzPlane(minx, maxx, miny, minz, maxz):
         ## Plot a plane XZ
@@ -59,7 +59,7 @@ def plot_3d_motion(save_path, kinematic_tree, joints, title, figsize=(10, 10), f
     # (seq_len, joints_num, 3)
     data = joints.copy().reshape(len(joints), -1, 3)
     fig = plt.figure(figsize=figsize)
-    ax = p3.Axes3D(fig)
+    ax = fig.add_subplot(projection="3d")
     init()
     MINS = data.min(axis=0).min(axis=0)
     MAXS = data.max(axis=0).max(axis=0)
@@ -80,8 +80,8 @@ def plot_3d_motion(save_path, kinematic_tree, joints, title, figsize=(10, 10), f
 
     def update(index):
         #         print(index)
-        ax.lines.clear()
-        ax.collections.clear()
+        for artist in [*ax.lines, *ax.collections]:
+            artist.remove()
         ax.view_init(elev=120, azim=-90)
         ax.dist = 7.5
         #         ax =

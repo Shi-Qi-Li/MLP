@@ -15,28 +15,43 @@ Official PyTorch implementation of the paper [**"MLP: Motion Label Prior for Tem
 <!-- <details><summary>Instructions</summary> -->
 
 ```bash
-conda create --name mlp python=3.7
+conda create --name mlp python=3.12
 conda activate mlp
 ```
 
-Install [PyTorch 1.13](https://pytorch.org/) inside the conda environment, and install the following packages:
+Install [PyTorch 2.16](https://pytorch.org/) (CUDA 13.4 build) inside the conda environment, and install the following packages:
 
 ```bash
-conda install ipykernel
-pip install matplotlib
-pip install tqdm
-pip install scipy h5py coloredlogs 
-pip install omegaconf
-pip install hydra-core
-pip install seaborn
-pip install peft
-pip install einops
-pip install tensorboard tensorboardX tensorboard_logger
-pip install orjson
+pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cu134
+pip install transformers==5.27.1 peft==0.22.0 huggingface_hub==2.9.0
+pip install numpy==2.5.5 scipy==1.18.1 h5py==3.16.0 einops==0.8.2
+pip install hydra-core==1.3.8 omegaconf==2.3.1
+pip install matplotlib==3.11.2 seaborn==0.13.2 tensorboard==2.22.0 tensorboardX==2.6.5
+pip install tqdm coloredlogs orjson six pyyaml ipykernel
 ```
-The code was tested on Python 3.7 and PyTorch 1.13.
+
+Check that the GPU is supported. For an H100 the list must contain ``sm_90``:
+
+```bash
+python -c "import torch; print(torch.cuda.get_device_name(0), torch.cuda.get_arch_list())"
+```
+
+The environment was tested with Python 3.12 and PyTorch 2.16.0+cu134 on NVIDIA H100 NVL GPUs (driver 620.70). CUDA 13 builds need NVIDIA driver 580 or newer.
+
+> :exclamation: The original environment (Python 3.7, PyTorch 1.13) does not support H100 GPUs. Its CUDA 11.7 build has no ``sm_90`` kernels, so PyTorch prints an incompatibility warning and the first matrix multiplication or GRU call spends several minutes compiling kernels.
 
 </details>
+
+#### Third-party files missing from this repository
+
+``prepare/common/`` is imported by both training and data processing, and ``prepare/skeleton_example_h3d.npy`` by the feature extraction, but neither is included here. Copy them from [HumanML3D](https://github.com/EricGuo5513/HumanML3D) and [TMR](https://github.com/Mathux/TMR):
+
+```bash
+cp -r /path/to/HumanML3D/common prepare/common
+cp /path/to/TMR/prepare/skeleton_example_h3d.npy prepare/
+# np.float was removed from NumPy, and the import must also resolve from the project root
+sed -i 's/np\.float\b/float/g; s/^from common\.quaternion/from .quaternion/' prepare/common/*.py
+```
 
 ### 2. Download the datasets
 
@@ -53,7 +68,7 @@ ln -s /path/to/HumanML3D/pose_data datasets/motions/pose_data
 Then, we take scripts in [TMR](https://github.com/Mathux/TMR) to compute the HumanML3D Guo features on the whole AMASS (+HumanAct12) dataset. Run the following command:
 
 ```bash
-python -m prepare.compute_guoh3dfeats
+python prepare/compute_guoh3dfeats.py
 ```
 
 It should process the features (+ mirrored version) and saved them in ``datasets/motions/guoh3dfeats``. These features are common in TSLM because the annotation sources of BABEL and HumanML3D (Restore) datasets are from it.
@@ -117,15 +132,11 @@ datasets
 
 #### Download Roberta and MPNet from __Hugging Face__
 ```bash
-cd deps/
-git lfs install
-git clone https://huggingface.co/roberta-base
-git clone https://huggingface.co/sentence-transformers/all-mpnet-base-v2
-cd ..
+hf download FacebookAI/roberta-base --local-dir deps/roberta-base --include "*.json" --include "*.txt" --include "model.safetensors"
+hf download sentence-transformers/all-mpnet-base-v2 --local-dir deps/all-mpnet-base-v2 --include "*.json" --include "*.txt" --include "model.safetensors"
 ```
 
-
-Make sure you have ``git-lfs`` installed on your device. The above steps are not absolute and can also be downloaded via huggingface-cli. The Roberta is used as a word embedding extractor, and MPNet calculates the similarity between texts and is used to measure false-negative moments.
+The Roberta is used as a word embedding extractor, and MPNet calculates the similarity between texts and is used to measure false-negative moments.
 
 <!-- </details> -->
 <!-- </details> -->

@@ -11,6 +11,8 @@ experiment: mlp
 
 # breakpoint continue, relative dir of chekcpoint
 resume: ''
+# ckpt.pkl whose weights to start from (fine-tuning), relative to the project
+init_from: ''
 
 seed: 1234
 

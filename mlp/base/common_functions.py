@@ -8,7 +8,7 @@ import torch
 from hydra.utils import instantiate
 from tqdm import tqdm
 
-from mlp.data import babel, humanml3d
+from mlp.data import babel, hoi, humanml3d
 from mlp.utils import io_utils
 
 
@@ -26,6 +26,8 @@ def get_dataset(dataset):
         D = eval("babel")
     elif dataset == "humanml3d":
         D = eval("humanml3d")
+    elif dataset == "arctic":
+        D = hoi
     else:
         raise NotImplementedError(
             "Not supported dataset type ({})".format(dataset))

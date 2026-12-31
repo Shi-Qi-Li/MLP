@@ -1,0 +1,18 @@
+dataname: arctic
+_target_: mlp.data.hoi.HOIGroundingDataset
+
+datapath: ${path.datasets}
+# Folders under datapath, written by prepare/arctic_hoi.py
+sources:
+  train: [arctic]
+  test: [arctic]
+
+# Frames at 30 fps
+window: ${model.nums_snippet}
+# Label all segments with the query's text instead of only the queried one
+training_checked: ${model.training_checked}
+
+# Machine
+batch_size: ${machine.batch_size}
+num_workers: ${machine.num_workers}
+debug: ${debug}

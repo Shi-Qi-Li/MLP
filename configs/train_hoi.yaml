@@ -1,0 +1,9 @@
+# python train.py --config-name train_hoi
+defaults:
+  - train
+  - override model: mlpbase_hoi
+  - override data: arctic
+  - _self_
+
+experiment: mlpbase_hoi
+debug: false

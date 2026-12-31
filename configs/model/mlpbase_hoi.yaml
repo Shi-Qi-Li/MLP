@@ -1,0 +1,12 @@
+# MLPBase with hand-object motion as input. Same objective: L = L_span + 5 * L_match
+defaults:
+  - mlpbase
+  - override motion: hoi_encoder
+  - _self_
+
+# One snippet per frame of the 360-frame window
+nums_snippet: 360
+# Also report the "checked" metrics (*_ckd): a prediction may match any segment with the query's text
+eval_checked: true
+# ... and pick the best checkpoint by them
+select_checked: true

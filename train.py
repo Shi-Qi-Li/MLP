@@ -42,6 +42,10 @@ def train(config: DictConfig):
 
     net, init_step = cmf.factory_model(config, dsets["train"], it_logger)
 
+    # Start from another run's weights, e.g. pretrained on another dataset, but with a fresh optimizer and epoch 1
+    if config.init_from:
+        net.load_checkpoint(hydra.utils.to_absolute_path(config.init_from))
+
     it_logger.info('\nTotal params: %.2fM' % (sum(p.numel() for p in net.parameters() if p.requires_grad) / 1000000.0))
 
     # Prepare tensorboard

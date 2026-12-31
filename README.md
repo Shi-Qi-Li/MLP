@@ -165,6 +165,50 @@ python train.py model=mlpbase data=humanml3d
 
 <!-- </details> -->
 
+## Grounding bimanual articulated hand-object interaction (ARCTIC)
+
+MLPBase with hand-object motion as input: train on ARCTIC s01-s09 (s03 has no public motion), test on s10.
+
+```bash
+# features, annotations and splits -> datasets/arctic. Needs smplx, chumpy and trimesh (not in the mlp env)
+python prepare/arctic_hoi.py --arctic_root /path/to/ARCTIC --mano_dir /path/to/mano_v1_2/models
+# train, then evaluate (mlp env)
+python train.py --config-name train_hoi
+python eval.py folder=FOLDER
+```
+
+Input per frame, 360-frame windows at 30 fps, meters, origin = the object's position in frame 0 of the entire clip:
+
+| Feature | Size | |
+| --- | --- | --- |
+| Hands | 126 + 126 | position and velocity (per second) of 2 x 21 joints |
+| Global object motion | 9 + 9 | position and velocity of the base link's 3 surface keypoints |
+| Links | 256 | for each link: BPS embedding + keypoint positions (9) and velocities (9) in the base link's frame -> shared MLP -> masked max pooling over links |
+
+* Keypoints: farthest point sampling (K = 3) on each link's vertices, as in [arXiv 2608.03158](https://arxiv.org/abs/2608.03158).
+* Windows always contain the whole queried segment: random in training, fixed per query in testing.
+* ARCTIC repeats actions, so about 70% of the queries match several segments of their window. The main metrics are
+  the ``_ckd`` ones, which accept any of them (they also pick ``model_best``); the others accept only the queried one.
+  ``model.training_checked=true`` trains on all matching segments instead of the queried one.
+* Another dataset needs a ``datasets/<name>`` folder in the same format (see ``prepare/arctic_hoi.py``; any number of
+  links, link 0 = base).
+
+hoi_gen as extra training data, still tested on ARCTIC s10:
+
+```bash
+python prepare/hoigen_hoi.py --hoigen_root /path/to/hoi_gen --motion_dir /path/to/hoi_gen_motion_data  # + yourdfpy
+python train.py --config-name train_hoi 'data.sources.train=[arctic,hoi_gen]' \
+    machine.num_epochs=30 model.optim.decay_step=15
+```
+
+* So far this does not beat training on ARCTIC alone, and neither does pretraining on hoi_gen
+  (``data.sources.train=[hoi_gen]``) and fine-tuning on ARCTIC (``init_from=FOLDER/checkpoints/latest/ckpt.pkl``).
+* ``hoi_gen:train_1hinge`` instead of ``hoi_gen`` keeps the clips where one hinge moves. A source listed several times
+  is drawn that many times as often.
+* Verbs come from hoi_gen's phase notes (``prepare/hoigen_text.py``). ``datasets/hoi_gen/preprocess/segments.jsonl``
+  has the note and the rule behind each one.
+* Set the learning rate with ``model.optim.learning_rate``: ``machine.*`` does not reach the optimizer.
+
 ## Evaluating MLP
 
 <!-- <details><summary>Click to expand</summary> -->

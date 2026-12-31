@@ -1,0 +1,12 @@
+name: hoi_motion_encoder
+_target_: mlp.model.motion.hoi_encoder.HOIMotionEncoder
+
+latent_dim: ${model.latent_dim}
+dropout: ${model.dropout}
+# hand joint positions + velocities (126 + 126), base keypoint positions + velocities (9 + 9)
+motion_dim: 270
+# base-relative surface keypoint positions + velocities (9 + 9)
+link_motion_dim: 18
+bps_dim: 512
+geo_dim: 64
+link_dim: 256

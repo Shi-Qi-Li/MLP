@@ -16,7 +16,7 @@ def rank(pred, gt):
 
 
 def get_evaluator(dt="didemo"):
-    if dt in ["anet", "charades", "babel", "humanml3d", "charades_tslm"]:
+    if dt in ["anet", "charades", "babel", "humanml3d", "charades_tslm", "arctic"]:
         return TALLEvaluator()
     else:
         raise NotImplementedError("Not supported dataset type ({})".format(dt))

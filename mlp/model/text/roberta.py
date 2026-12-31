@@ -27,7 +27,6 @@ class RobertaEncoder(nn.Module):
         # Text model
         self.text_model = AutoModel.from_pretrained(modelpath, add_pooling_layer=False)
         if not finetune:
-            self.text_model.training = False
             for p in self.text_model.parameters():
                 p.requires_grad = False
         else:
@@ -63,13 +62,10 @@ class RobertaEncoder(nn.Module):
         self.text_model.save_pretrained(ckpt)
     
     def train(self, mode: bool = True):
-        if self.finetune: return
-        self.training = mode
-        for module in self.children():
-            # Don't put the model in
-            if module == self.text_model and not self.finetune:
-                continue
-            module.train(mode)
+        super().train(mode)
+        # The frozen text model always runs without dropout
+        if not self.finetune:
+            self.text_model.eval()
         return self
 
     """There is a bug in only storing the weight of LoRA, 

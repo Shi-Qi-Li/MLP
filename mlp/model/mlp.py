@@ -17,6 +17,7 @@ class MLP(AbstractNetwork):
                  use_gpu: bool,
                  save_pred: bool,
                  eval_checked: bool,
+                 select_checked: bool = False,
                  working_dir: str = "",
                  logger=None,
                  **kwargs):
@@ -31,6 +32,9 @@ class MLP(AbstractNetwork):
         self._build_evaluator()
         self.save_pred = save_pred
         self.eval_checked = eval_checked
+        # Pick the best checkpoint by the "checked" metrics (*_ckd)
+        assert eval_checked or not select_checked, "select_checked needs eval_checked"
+        self.select_checked = select_checked
 
         # create counters and initialize status
         self._create_counters()
@@ -92,7 +96,12 @@ class MLP(AbstractNetwork):
             elif isinstance(m, nn.LSTM):
                 m.reset_parameters()
 
-        self.apply(init_weights)
+        # self.apply() would also recurse into the pretrained text model and overwrite its
+        # Linear layers (144 of RoBERTa's 197 tensors, and LoRA's zero-initialized B matrices)
+        pretrained = set(self.text_embedding.text_model.modules())
+        for m in self.modules():
+            if m not in pretrained:
+                init_weights(m)
 
     def forward(self, net_inps, mode="Train"):
         return self._infer(net_inps, mode)
@@ -135,7 +144,7 @@ class MLP(AbstractNetwork):
         h_labels = net_inps["grounding_h_labels"]  # [B,T]
 
         query_features, q_mask = self.text_embedding(query)
-        motion_features = self.motion_embedding(motion_features, m_mask)
+        motion_features = self.motion_embedding(motion_features, m_mask, net_inps)
         motion_features, query_features = self.feature_encoder(motion_features, query_features, m_mask, q_mask, h_labels)
         features = self.cq_attention(motion_features, query_features, m_mask, q_mask)
         features = self.cq_concat(features, query_features, q_mask)
@@ -312,6 +321,11 @@ class MLP(AbstractNetwork):
             obj["durations"] = self.results["durations"][ii]
             arr.append(obj)
         return arr
+
+    def _get_score(self):
+        suffix = "_ckd" if self.select_checked else ""
+        return sum(float(metric.split("-")[1]) * self.counters[metric + suffix].get_average()
+                   for metric in self.evaluator.get_metrics())
 
     def renew_best_score(self):
         cur_score = self._get_score()

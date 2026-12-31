@@ -233,6 +233,25 @@ Any-match R@1 (IoU 0.5) of the final checkpoint over the folds:
 
 Longer pretraining (30,000 or 60,000 steps) still improves on hoi_gen, but the gain on ARCTIC goes away.
 
+Qualitative figure (ACM/SIGGRAPH column width): ground truth, ARCTIC only and pretrained on all hoi_gen, on examples of
+the folds. Everything is written to ``outputs/qualitative``.
+
+```bash
+python qualitative/predict.py                       # mlp env. Runs: RUNS in the file
+python qualitative/meshes.py                        # env with smplx, chumpy and trimesh
+python qualitative/render.py                        # env with bpy 4.2. --shard i n splits the work over GPUs
+python qualitative/figure.py                        # mlp env. figures/<id>.pdf and figures/overview.png
+python qualitative/figure.py --ids A1250 C0335 B0453  # the chosen ones stacked: figures/comparison.pdf
+```
+
+* The examples are picked, not random: in ``candidates.json`` the pretrained model has IoU >= 0.6 and the ARCTIC-only
+  one <= 0.3 for all three seeds. ``predict.py`` also prints how many queries go the other way (30, against 38).
+* Another view of one example: ``render.py --ids C0192 --azimuth -25``. Any other query of ``predictions.json``:
+  ``meshes.py --ids``, then ``render.py --ids``. Labels and colors: top of ``figure.py``; ``--iou`` shows the IoU of
+  each prediction; ``--background dark``.
+* For the template's font, put CTAN's ``fonts/libertine/opentype/LinLibertine_R{,I,B}.otf`` into
+  ``outputs/qualitative/fonts``.
+
 ## Evaluating MLP
 
 <!-- <details><summary>Click to expand</summary> -->

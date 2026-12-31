@@ -8,6 +8,9 @@ Needs smplx and chumpy (for the MANO .pkl files) and trimesh, which the `mlp` en
 Writes, under datasets/arctic:
     arctic.json                    clip -> {path, duration, annotations: [{text, start, end}]}, in seconds
     splits/{train,test}.txt        s01-s09 without s03 (no public motion) / s10
+    splits/{train,test}_fold{A,B,C}.txt
+                                   unseen objects: s01-s09 without the fold's objects / its objects, all subjects
+    splits/val_fold{A,B,C}.txt     s10 without the fold's objects: in neither of the two, for choosing settings
     preprocess/motions/<clip>.npz  world space, meters, 30 fps. Link 0 is the base link.
         hand_joints     [T, 2, 21, 3]  left, right; 16 MANO joints + 5 fingertips
         link_keypoints  [T, L, 3, 3]   three surface points per link
@@ -32,6 +35,12 @@ from hoi_geometry import link_bps, link_keypoints, sample_surface
 FPS = 30
 TRAIN_SUBJECTS = ["s01", "s02", "s04", "s05", "s06", "s07", "s08", "s09"]
 TEST_SUBJECTS = ["s10"]
+# Held-out objects by shape family, BimArt's folds
+FOLDS = {
+    "A": ("laptop", "notebook", "phone", "waffleiron"),  # two flat halves, level hinge
+    "B": ("box", "capsulemachine", "ketchup", "mixer"),  # lid, cap or head on a bulky body
+    "C": ("espressomachine", "microwave", "scissors"),  # vertical hinge
+}
 FINGERTIPS = [744, 320, 443, 554, 671]  # MANO vertices: thumb, index, middle, ring, pinky
 
 OBJECT_TEXT = {"capsulemachine": "capsule machine", "espressomachine": "espresso machine", "waffleiron": "waffle iron"}
@@ -140,6 +149,15 @@ def main():
                 clips.append(clip)
         (args.out / "splits" / f"{split}.txt").write_text("\n".join(clips) + "\n")
         print(f"{split}: {len(clips)} clips, {sum(len(annotations[c]['annotations']) for c in clips)} queries")
+
+    for fold, held_out in FOLDS.items():
+        unseen = {clip: clip.split("/")[1].split("_")[0] in held_out for clip in annotations}
+        train = [c for c in annotations if not unseen[c] and c.split("/")[0] in TRAIN_SUBJECTS]
+        val = [c for c in annotations if not unseen[c] and c.split("/")[0] in TEST_SUBJECTS]
+        test = [c for c in annotations if unseen[c]]
+        for split, clips in ((f"train_fold{fold}", train), (f"val_fold{fold}", val), (f"test_fold{fold}", test)):
+            (args.out / "splits" / f"{split}.txt").write_text("\n".join(clips) + "\n")
+            print(f"{split}: {len(clips)} clips, {sum(len(annotations[c]['annotations']) for c in clips)} queries")
 
     np.savez(args.out / "preprocess/objects.npz", **{k: bps for k, (bps, _) in objects.items()})
     (args.out / "arctic.json").write_text(json.dumps(annotations, indent=1))

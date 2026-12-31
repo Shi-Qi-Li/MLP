@@ -9,6 +9,8 @@ sources:
 
 # Frames at 30 fps
 window: ${model.nums_snippet}
+# Batches per training epoch; null: one pass over the training data
+steps_per_epoch: null
 # Label all segments with the query's text instead of only the queried one
 training_checked: ${model.training_checked}
 

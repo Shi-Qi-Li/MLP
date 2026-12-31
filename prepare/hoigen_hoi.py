@@ -8,6 +8,9 @@ Uses hoi_gen's own URDF loader, so it needs yourdfpy besides arctic_hoi.py's pac
 Writes datasets/hoi_gen, all clips as training data:
     hoi_gen.json, splits/train.txt     every clip
     splits/train_1hinge.txt            clips where exactly one joint moves, a hinge
+    splits/train_unrelated.txt         clips without the kinds of objects ARCTIC has, for its unseen-object folds
+    splits/val.txt                     5% of train_unrelated, to see when pretraining converges
+    splits/pretrain_{all,unrelated}.txt    train and train_unrelated without val
     preprocess/segments.jsonl          every segment with the note and the rule behind its verb
 
 Links that do not move against the root link during the clip are merged into the base, links that move as one into one, so an
@@ -31,6 +34,10 @@ from hoi_geometry import link_bps, link_keypoints, sample_surface
 from hoigen_text import clip_segments
 
 TO_ARCTIC = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=np.float64)  # +90 deg about x
+# Catalog types close to an ARCTIC object: BimArt's lists for its folds (hoigen_near) and toaster ovens, besides
+# the whole family of boxes
+ARCTIC_KINDS = {"laptop", "binder", "flip_phone", "smartphone", "contact_grill", "bottle", "stand_mixer",
+                "coffee_machine", "microwave", "scissors", "snips", "toaster_oven"}
 RIGID_TOL = 1e-4      # m, and rotation matrix entries
 
 
@@ -143,9 +150,12 @@ def main():
 
     np.savez(args.out / "preprocess/objects.npz", **objects)
     (args.out / "hoi_gen.json").write_text(json.dumps(annotations, indent=1))
-    (args.out / "splits/train.txt").write_text("\n".join(folders) + "\n")
-    (args.out / "splits/train_1hinge.txt").write_text("\n".join(one_hinge) + "\n")
-    for split, clips in (("train", folders), ("train_1hinge", one_hinge)):
+    unrelated = [f for f in folders if catalog[f]["type"] not in ARCTIC_KINDS and catalog[f]["family"] != "boxes"]
+    val = set(np.random.default_rng(0).choice(unrelated, round(0.05 * len(unrelated)), replace=False).tolist())
+    for split, clips in (("train", folders), ("train_1hinge", one_hinge), ("train_unrelated", unrelated),
+                         ("val", sorted(val)), ("pretrain_all", [f for f in folders if f not in val]),
+                         ("pretrain_unrelated", [f for f in unrelated if f not in val])):
+        (args.out / "splits" / f"{split}.txt").write_text("\n".join(clips) + "\n")
         print(f"{split}: {len(clips)} clips, {sum(len(annotations[c]['annotations']) for c in clips)} queries")
     print("segments per rule:", dict(rules.most_common()))
 

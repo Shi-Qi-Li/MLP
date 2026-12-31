@@ -201,13 +201,37 @@ python train.py --config-name train_hoi 'data.sources.train=[arctic,hoi_gen]' \
     machine.num_epochs=30 model.optim.decay_step=15
 ```
 
-* So far this does not beat training on ARCTIC alone, and neither does pretraining on hoi_gen
-  (``data.sources.train=[hoi_gen]``) and fine-tuning on ARCTIC (``init_from=FOLDER/checkpoints/latest/ckpt.pkl``).
+* To pretrain on hoi_gen and fine-tune on ARCTIC: train with ``data.sources.train=[hoi_gen] machine.num_epochs=20
+  model.optim.decay_step=10``, then on ARCTIC with ``init_from=FOLDER/checkpoints/latest/ckpt.pkl``.
+* hoi_gen does not improve s10, whose objects are all in the training set. It does improve unseen objects (below).
 * ``hoi_gen:train_1hinge`` instead of ``hoi_gen`` keeps the clips where one hinge moves. A source listed several times
   is drawn that many times as often.
 * Verbs come from hoi_gen's phase notes (``prepare/hoigen_text.py``). ``datasets/hoi_gen/preprocess/segments.jsonl``
   has the note and the rule behind each one.
 * Set the learning rate with ``model.optim.learning_rate``: ``machine.*`` does not reach the optimizer.
+
+Unseen objects: three folds hold out one shape family each and test on all its clips. Pretrain for 10,000 steps on
+``hoi_gen:pretrain_all``, or on ``hoi_gen:pretrain_unrelated``, which lacks the kinds of objects ARCTIC has, then
+fine-tune on the fold:
+
+```bash
+python train.py --config-name train_hoi "data.sources.train=['hoi_gen:pretrain_all']" \
+    "data.sources.test=['hoi_gen:val']" data.steps_per_epoch=1000 machine.num_epochs=10 model.optim.decay_step=5
+# without init_from: ARCTIC only
+python train.py --config-name train_hoi "data.sources.train=['arctic:train_foldA']" \
+    "data.sources.test=['arctic:test_foldA']" init_from=FOLDER/checkpoints/latest/ckpt.pkl
+```
+
+Any-match R@1 (IoU 0.5) of the final checkpoint over the folds:
+
+| | 100 epochs, mean of 3 seeds | 20 epochs (``machine.num_epochs=20 model.optim.decay_step=10``), 1 seed |
+| --- | --- | --- |
+| ARCTIC only | 48.7 | 47.9 |
+| ARCTIC only, as many steps as with pretraining (its first stage is on the fold itself) | - | 49.1 |
+| Pretrained on all | 51.0 | 53.7 |
+| Pretrained without ARCTIC's kinds of objects | 51.8 | 52.1 |
+
+Longer pretraining (30,000 or 60,000 steps) still improves on hoi_gen, but the gain on ARCTIC goes away.
 
 ## Evaluating MLP
 

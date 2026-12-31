@@ -16,11 +16,16 @@ def create_loaders(split, data_config):
     dsets, L = {}, {}
     for dt in split:
         dsets[dt] = instantiate(data_config, split=dt)
+        steps = data_config["steps_per_epoch"] if dt == "train" else None
+        # Equal steps for training sets of different sizes: an epoch draws `steps` batches, without
+        # repeating a query before all have been drawn
+        sampler = data.RandomSampler(dsets[dt], num_samples=steps * data_config["batch_size"]) if steps else None
         L[dt] = data.DataLoader(
             dsets[dt],
             batch_size=data_config["batch_size"],
             num_workers=data_config["num_workers"],
-            shuffle=dt == "train",
+            shuffle=dt == "train" and sampler is None,
+            sampler=sampler,
             collate_fn=dsets[dt].collate_fn,
             drop_last=dt == "train",
         )
